@@ -15,7 +15,13 @@ export default function Tecnicos() {
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') ?? ''}` }
 
-  const fetchAll = () => fetch(`${API}/technicians`, { headers }).then(r => r.json()).then(setTecnicos)
+  const fetchAll = () => fetch(`${API}/technicians`, { headers })
+    .then(async r => {
+      const data = await r.json()
+      if (!r.ok || !Array.isArray(data)) { setTecnicos([]); setError(data?.message || 'No se pudieron cargar los técnicos'); return }
+      setTecnicos(data)
+    })
+    .catch(() => setError('No se pudieron cargar los técnicos'))
 
   useEffect(() => { fetchAll() }, [])
 

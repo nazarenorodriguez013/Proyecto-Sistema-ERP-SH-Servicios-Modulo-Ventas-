@@ -83,7 +83,10 @@ export const update = async (id: number, actor: Actor, data: Record<string, unkn
     // El Administrador conserva siempre todos los permisos: lo que llegue para él se ignora
     if (data.permisos !== undefined && actual.slug !== SLUG_ADMIN) {
       await tx.rolPermiso.deleteMany({ where: { rolId: id } });
-      await tx.rolPermiso.createMany({ data: normalizarPermisos(data.permisos).map(permiso => ({ rolId: id, permiso })) });
+      const permisos = normalizarPermisos(data.permisos);
+      // El rol Técnico de sistema conserva siempre "servicios.tecnico": sin él sus usuarios dejan de figurar como técnicos
+      if (actual.slug === 'tecnico' && !permisos.includes('servicios.tecnico')) permisos.push('servicios.tecnico');
+      await tx.rolPermiso.createMany({ data: permisos.map(permiso => ({ rolId: id, permiso })) });
     }
     return tx.rol.update({ where: { id }, data: cambios, include: incluir });
   }).catch(traducirError);
