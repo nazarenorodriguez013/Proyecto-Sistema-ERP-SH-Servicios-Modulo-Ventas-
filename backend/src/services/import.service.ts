@@ -1,9 +1,9 @@
-import { PrismaClient, TipoProducto } from '@prisma/client';
-import { getIO } from '../socket';
+import { TipoProducto } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { siguienteCodigoNumerico } from './product.service';
+import { stock } from '../patrones/observer/StockObservable';
 
-const prisma = new PrismaClient();
 
 // Importación de maquinaria y repuestos desde CSV, como "Importar" del panel del catálogo:
 // primero se previsualiza (con los errores de cada fila) y recién después se confirma.
@@ -261,6 +261,6 @@ export const importar = async (tipoTexto: string, contenido: unknown, actualizar
     return { creados, actualizados, omitidos };
   }, { timeout: 60_000 });
 
-  getIO()?.emit('stock-actualizado');
+  await stock.notificar({ motivo: 'importacion', productoIds: [] });
   return { ...resultado, conError: invalid.length };
 };

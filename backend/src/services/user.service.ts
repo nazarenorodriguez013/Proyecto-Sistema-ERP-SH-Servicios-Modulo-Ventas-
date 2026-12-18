@@ -1,10 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient, Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { getIO } from '../socket';
 import { SLUG_ADMIN } from '../utils/permisos';
 
-const prisma = new PrismaClient();
 
 // Nunca se devuelve la contraseña ni el token de recuperación
 const campos = {

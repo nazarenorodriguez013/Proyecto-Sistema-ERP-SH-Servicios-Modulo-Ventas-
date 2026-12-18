@@ -1,8 +1,7 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from './patrones/singleton/BaseDeDatos';
 import bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
 
 // Crea los usuarios de prueba que falten y, solo si no hay catálogo, los datos de ejemplo; nunca pisa datos existentes.
 // Los roles de sistema (y sus permisos) los crea la migración 20261010120000_roles_permisos_auditoria.
@@ -44,7 +43,7 @@ export async function seed() {
     ],
   });
 
-  console.log('Seed completo: 3 categorías y 9 productos.');
+  console.log('Seed completo: 4 categorías y 9 productos.');
 }
 
 // Permite ejecutarlo a mano con "npm run db:seed" o automáticamente tras "npm run db:reset"

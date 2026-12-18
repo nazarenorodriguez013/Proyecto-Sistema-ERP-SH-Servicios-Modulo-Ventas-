@@ -1,9 +1,9 @@
-import { PrismaClient, TipoProducto } from '@prisma/client';
+import { TipoProducto } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import * as clientService from './client.service';
 import * as auditService from './audit.service';
 
-const prisma = new PrismaClient();
 
 // Datos de cada exportación como columnas + filas; el frontend arma con eso el Excel, el CSV o el PDF.
 // "principales" son las columnas que van al PDF (el Excel y el CSV llevan todas), igual que en el catálogo.

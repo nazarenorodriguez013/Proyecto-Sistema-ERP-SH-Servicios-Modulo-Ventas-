@@ -1,7 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 
-const prisma = new PrismaClient();
 
 const CAMPOS_TEXTO = ['razonSocial', 'rubro', 'domicilio', 'condicionIva', 'telefono', 'email', 'cuit', 'ingresosBrutos', 'inicioActividades'] as const;
 

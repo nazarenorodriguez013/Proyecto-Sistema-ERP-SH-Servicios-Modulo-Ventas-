@@ -1,8 +1,8 @@
 import { Request } from 'express';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { AuthRequest } from '../types';
 
-const prisma = new PrismaClient();
 
 type Evento = {
   accion: string; seccion: string; descripcion: string

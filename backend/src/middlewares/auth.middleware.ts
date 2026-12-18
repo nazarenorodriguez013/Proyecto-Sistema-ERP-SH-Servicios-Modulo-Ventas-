@@ -1,11 +1,10 @@
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { AuthRequest } from '../types';
 import { permisosDeRol } from '../utils/permisos';
 import { auditar } from '../utils/auditoria';
 
-const prisma = new PrismaClient();
 
 // Valida el token JWT del header "Authorization: Bearer <token>" y cuelga el usuario en req.user
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {

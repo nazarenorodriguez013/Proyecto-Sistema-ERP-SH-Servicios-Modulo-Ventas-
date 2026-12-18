@@ -1,7 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { calcularSaldo, VIGENTES } from './movement.service';
 
-const prisma = new PrismaClient();
 
 interface ClienteData {
   nombre?: string;

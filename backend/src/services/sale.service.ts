@@ -1,9 +1,10 @@
-import { PrismaClient, TipoComprobante } from '@prisma/client';
-import { getIO } from '../socket';
+import { TipoComprobante } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { MEDIO_CUENTA_CORRIENTE, registrarCargo, saldoDeCliente } from './movement.service';
 import { siguienteNumero } from './correlativo.service';
+import { stock } from '../patrones/observer/StockObservable';
+import { CobroFactory } from '../patrones/factory/CobroFactory';
 
-const prisma = new PrismaClient();
 
 const includeVenta = {
   detallesVenta: true,
@@ -32,6 +33,8 @@ export const createSale = async (
   usarSaldo = true,
   tipoComprobante: TipoComprobante | 'PRESUPUESTO' = 'FACTURA',
 ) => {
+  // Patrón Factory: valida el medio de pago antes de tocar nada (el presupuesto no se cobra)
+  if (tipoComprobante !== 'PRESUPUESTO') CobroFactory.crear(medioPago);
   if (medioPago === MEDIO_CUENTA_CORRIENTE && !clienteId)
     throw new Error('Para vender a cuenta corriente hay que seleccionar un cliente');
 
@@ -116,8 +119,8 @@ export const createSale = async (
     return tx.venta.update({ where: { id: nueva.id }, data: { saldoAplicado, saldoCliente }, include: includeVenta });
   });
 
-  // Se avisa recién cuando la transacción quedó confirmada
-  getIO()?.emit('stock-actualizado');
+  // Patrón Observer: se avisa recién cuando la transacción quedó confirmada
+  await stock.notificar({ motivo: 'venta', productoIds: [...cantidades.keys()] });
   return venta;
 };
 
@@ -126,7 +129,7 @@ export const getAll = () =>
 
 // Elimina el comprobante: devuelve el stock vendido y saca la deuda que había generado en la cuenta del cliente
 export const remove = async (id: number) => {
-  await prisma.$transaction(async (tx) => {
+  const productoIds = await prisma.$transaction(async (tx) => {
     const venta = await tx.venta.findUnique({ where: { id }, include: { detallesVenta: true } });
     if (!venta) throw new Error('Venta no encontrada');
 
@@ -137,7 +140,8 @@ export const remove = async (id: number) => {
     await tx.movimientoCuenta.deleteMany({ where: { ventaId: id } });
     await tx.detalleVenta.deleteMany({ where: { ventaId: id } });
     await tx.venta.delete({ where: { id } });
+    return venta.detallesVenta.map(d => d.productoId).filter((p): p is number => p !== null);
   });
 
-  getIO()?.emit('stock-actualizado');
+  await stock.notificar({ motivo: 'anulacion', productoIds });
 };

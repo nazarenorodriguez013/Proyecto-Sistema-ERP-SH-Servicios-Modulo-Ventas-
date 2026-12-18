@@ -1,12 +1,15 @@
-import { PrismaClient, Prisma, EstadoServicio, EstadoRetiro, TipoComprobante } from '@prisma/client';
+import { Prisma, EstadoServicio, EstadoRetiro, TipoComprobante } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { getIO } from '../socket';
 import { httpError } from '../utils/http';
 import { registrarCargo, saldoDeCliente } from './movement.service';
 import { siguienteNumero } from './correlativo.service';
 import * as notificaciones from './notification.service';
 import { esTecnico } from './technician.service';
+import { stock, CambioStock } from '../patrones/observer/StockObservable';
+import { CobroFactory } from '../patrones/factory/CobroFactory';
+import { costoDelServicio } from '../patrones/decorator/CostoServicio';
 
-const prisma = new PrismaClient();
 
 const includeServicio = {
   cliente: true,
@@ -20,11 +23,13 @@ type Usuario = { id: number; permisos: string[] };
 const soloLosSuyos = (usuario: Usuario) => !usuario.permisos.includes('servicios.gestionar');
 type RepuestoInput = { productoId: number; cantidad: number };
 
-// Avisa a todas las pantallas; si cambiaron repuestos, también al inventario
-const notificar = (stock = false) => {
+// Avisa a todas las pantallas; si cambió el stock de repuestos, también a los observadores del stock (patrón Observer)
+const notificar = async (cambio?: CambioStock) => {
   getIO()?.emit('servicios-actualizados');
-  if (stock) getIO()?.emit('stock-actualizado');
+  if (cambio && cambio.productoIds.length) await stock.notificar(cambio);
 };
+const idsDeProductos = (repuestos: { productoId: number | null }[]) =>
+  [...new Set(repuestos.map(r => r.productoId).filter((p): p is number => p !== null))];
 
 const codigoDeRetiro = (id: number) => `RT-${String(id).padStart(6, '0')}`;
 const detalleRepuestos = (items: { cantidad: number; nombreProducto: string }[]) =>
@@ -78,11 +83,10 @@ const obtener = async (id: number, estados: EstadoServicio[], usuario?: Usuario)
 };
 
 // Mano de obra más repuestos; si el equipo está en garantía no se le cobra al cliente
+// (patrón Decorator: la mano de obra se envuelve con los repuestos y, si corresponde, con la garantía)
 const calcularCostoTotal = (servicio: {
   enGarantia: boolean; costoManoObra: number; repuestos: { cantidad: number; precioUnitario: number }[];
-}) => servicio.enGarantia
-  ? 0
-  : servicio.costoManoObra + servicio.repuestos.reduce((sum, r) => sum + r.cantidad * r.precioUnitario, 0);
+}) => costoDelServicio(servicio).total();
 
 // El costo de mano de obra es solo un estimado inicial: la solicitud rápida desde Ventas no tiene por qué traerlo
 const validarDatos = (data: { equipo?: string; descripcionFalla?: string; enGarantia?: boolean; costoManoObra?: number }) => {
@@ -266,7 +270,7 @@ export const quitarRepuesto = async (id: number, productoId: number, usuario: Us
     await recalcularRetiro(tx, id);
     return repuesto.cantidadRetirada > 0;
   });
-  notificar(devuelto);
+  await notificar(devuelto ? { motivo: 'devolucion', productoIds: [productoId] } : undefined);
   return getById(id, usuario);
 };
 
@@ -277,6 +281,7 @@ export const finalizar = async (id: number, data: {
 }, usuario: Usuario) => {
   if (!['FACTURA', 'REMITO'].includes(data.tipoComprobante)) throw httpError(400, 'Tipo de comprobante inválido');
   if (!data.medioPago) throw httpError(400, 'Seleccioná el medio de pago');
+  CobroFactory.crear(data.medioPago); // patrón Factory: rechaza un medio de pago inexistente
   const fechaMantenimiento = parseFecha(data.proximoMantenimiento);
   await obtener(id, ['EN_CURSO'], usuario);
   const items = await prisma.servicioRepuesto.findMany({ where: { servicioId: id } });
@@ -330,7 +335,7 @@ const SIGUIENTE_ESTADO_RETIRO: Record<EstadoRetiro, EstadoRetiro | null> = {
 // Elimina el servicio completo: devuelve al depósito los repuestos que tenía cargados y saca la
 // deuda que había generado en la cuenta del cliente, igual que al borrar un comprobante de venta
 export const remove = async (id: number) => {
-  await prisma.$transaction(async (tx) => {
+  const devueltos = await prisma.$transaction(async (tx) => {
     const servicio = await tx.servicioTecnico.findUnique({ where: { id }, include: { repuestos: true } });
     if (!servicio) throw httpError(404, 'Servicio no encontrado');
 
@@ -343,8 +348,9 @@ export const remove = async (id: number) => {
     await tx.movimientoCuenta.deleteMany({ where: { servicioId: id } });
     await tx.servicioRepuesto.deleteMany({ where: { servicioId: id } });
     await tx.servicioTecnico.delete({ where: { id } });
+    return idsDeProductos(servicio.repuestos.filter(r => r.cantidadRetirada > 0));
   });
-  notificar(true);
+  await notificar({ motivo: 'devolucion', productoIds: devueltos });
 };
 
 // El depósito avanza el pedido: PENDIENTE -> LISTO (avisa a Servicios Técnicos) -> RETIRADO (descuenta el stock)
@@ -373,7 +379,7 @@ export const marcarRetiro = async (id: number, estado: EstadoRetiro) => {
     return tx.servicioTecnico.update({ where: { id }, data: { estadoRetiro: estado, ...fechas }, include: includeServicio });
   });
 
-  notificar(estado === 'RETIRADO');
+  await notificar(estado === 'RETIRADO' ? { motivo: 'retiro', productoIds: idsDeProductos(servicio.repuestos) } : undefined);
   if (estado === 'LISTO')
     await notificaciones.crear({
       area: 'SERVICIOS', usuarioId: servicio.tecnicoId, servicioId: id, titulo: 'Repuestos listos para retirar',

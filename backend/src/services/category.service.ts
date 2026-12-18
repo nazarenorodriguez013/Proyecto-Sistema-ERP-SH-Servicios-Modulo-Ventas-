@@ -1,6 +1,6 @@
-import { PrismaClient, TipoProducto } from '@prisma/client';
+import { TipoProducto } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 
-const prisma = new PrismaClient();
 
 export const getAll = () =>
   prisma.categoria.findMany({ include: { _count: { select: { productos: true } } }, orderBy: { nombre: 'asc' } });

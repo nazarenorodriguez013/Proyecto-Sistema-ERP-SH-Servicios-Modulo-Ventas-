@@ -4,3 +4,4 @@ backend/.env
 frontend/.env
 /generated/prisma
 backend/prisma/.env
+backend/dist

@@ -1,7 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client';
-import { getIO } from '../socket';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
+import { stock } from '../patrones/observer/StockObservable';
 
-const prisma = new PrismaClient();
 
 // Siguiente número para un código automático. Solo cuentan los códigos numéricos: los que vienen del
 // catálogo (por ejemplo "AE-0113") conviven sin romper la numeración
@@ -58,7 +58,7 @@ export const create = async (data: {
   // El código se genera acá, no lo manda el cliente, para garantizar unicidad y orden
   const codigo = await generateCode();
   const producto = await prisma.producto.create({ data: { ...data, codigo }, include: { categoria: true } });
-  getIO()?.emit('stock-actualizado');
+  await stock.notificar({ motivo: 'catalogo', productoIds: [producto.id] });
   return producto;
 };
 
@@ -79,8 +79,8 @@ export const update = async (id: number, data: {
     await validarCategoria(data.categoriaId ?? actual.categoriaId, data.tipoProducto ?? actual.tipoProducto);
   }
   const producto = await prisma.producto.update({ where: { id }, data, include: { categoria: true } });
-  // Avisa a todas las terminales para que refresquen el stock en tiempo real
-  getIO()?.emit('stock-actualizado');
+  // Patrón Observer: avisa a los suscriptos (pantallas en tiempo real, alerta de stock bajo)
+  await stock.notificar({ motivo: 'catalogo', productoIds: [id] });
   return producto;
 };
 
@@ -91,5 +91,5 @@ export const remove = async (id: number) => {
   if (enServiciosAbiertos)
     throw new Error('No se puede eliminar: está en servicios técnicos en curso. Finalizá esos servicios o desactivá el artículo');
   await prisma.producto.delete({ where: { id } });
-  getIO()?.emit('stock-actualizado');
+  await stock.notificar({ motivo: 'catalogo', productoIds: [id] });
 };

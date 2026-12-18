@@ -2,7 +2,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
-import { PrismaClient, Usuario } from '@prisma/client';
+import { Usuario } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { enviarMail } from './mail.service';
 import { enviarCodigo, verificarCodigo } from './dospasos.service';
@@ -10,7 +11,6 @@ import * as totp from './totp.service';
 import { normalizarCorreo, validarContrasena } from './user.service';
 import { permisosDeRol } from '../utils/permisos';
 
-const prisma = new PrismaClient();
 
 // Con secreto de Google Authenticator el código sale de la app; si no, llega por mail
 const metodoDosPasos = (u: Usuario) => (!u.dosPasos ? null : u.totpSecreto ? 'app' : 'correo');

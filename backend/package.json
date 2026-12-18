@@ -11,7 +11,8 @@
     "db:reset": "prisma migrate reset",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
-    "db:seed": "ts-node --transpile-only src/seed.ts"
+    "db:seed": "ts-node --transpile-only src/seed.ts",
+    "test": "tsc && node --test tests/patrones.test.js"
   },
   "keywords": [],
   "author": "",

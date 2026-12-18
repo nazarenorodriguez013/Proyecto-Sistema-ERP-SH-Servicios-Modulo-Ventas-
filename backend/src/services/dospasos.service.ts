@@ -1,9 +1,8 @@
 import crypto from 'crypto';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { enviarMail } from './mail.service';
 
-const prisma = new PrismaClient();
 
 const VALIDEZ_MS = 10 * 60 * 1000;
 const ESPERA_REENVIO_MS = 60 * 1000;

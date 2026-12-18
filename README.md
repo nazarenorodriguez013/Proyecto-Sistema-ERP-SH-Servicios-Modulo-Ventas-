@@ -27,7 +27,7 @@ Reemplazar los procesos manuales por una plataforma Full-Stack que elimine la de
 | **Configuración** | Datos fiscales de la empresa que salen en los comprobantes (razón social, CUIT, condición frente al IVA, ingresos brutos, inicio de actividades, punto de venta). |
 | **Usuarios y roles** | Alta, edición, desactivación y baja de usuarios. Roles con permisos configurables por módulo. |
 | **Auditoría** | Registro de cada acción: quién, cuándo, desde qué IP, en qué sección y qué cambió (valor anterior y nuevo). Incluye los pagos eliminados. |
-| **Notificaciones** | Campana con avisos del circuito de servicio técnico: servicio sin técnico, servicio asignado, repuestos pedidos al depósito, repuestos listos para retirar y servicio finalizado. Cada usuario ve los de su área y los dirigidos a él. |
+| **Notificaciones** | Campana con avisos del circuito de servicio técnico (servicio sin técnico, servicio asignado, repuestos pedidos al depósito, repuestos listos para retirar y servicio finalizado) y alertas de **stock bajo** cuando una venta o un retiro deja un artículo en su stock mínimo o por debajo. Cada usuario ve los de su área y los dirigidos a él. |
 | **Tiempo real** | Socket.io actualiza stock, servicios, notificaciones y permisos en todas las terminales sin recargar. |
 
 ### Roles y permisos
@@ -77,6 +77,20 @@ Quince tablas: `usuarios`, `roles`, `rol_permisos`, `auditoria`, `categorias`, `
 
 La numeración de los comprobantes (Factura, Remito y Presupuesto) es correlativa por tipo y compartida entre Ventas y Servicios Técnicos.
 
+## Patrones de diseño
+
+Los cuatro patrones trabajados en Metodología de Sistemas II están aplicados en el backend, en `backend/src/patrones/`:
+
+| Patrón | Clase | Dónde se usa | Para qué |
+|---|---|---|---|
+| **Singleton** | `BaseDeDatos` | Todos los services | Una única conexión a PostgreSQL (PrismaClient) compartida por todo el backend, en lugar de una por archivo. |
+| **Singleton** | `NumeradorComprobantes` | Ventas y Servicio Técnico | Un único numerador de Factura, Remito y Presupuesto: las dos áreas facturan sin repetir números (regla de negocio l). |
+| **Factory** | `CobroFactory` | Ventas y cierre de servicios | Según el medio de pago crea `CobroInmediato` (Efectivo, Débito, Crédito, Transferencia) o `CobroCuentaCorriente`. Ventas y servicios solo conocen la clase base `Cobro`; un medio inexistente se rechaza con 400. |
+| **Observer** | `StockObservable` | Cada cambio de stock | Ventas, anulaciones, retiros y devoluciones de repuestos avisan a los observadores suscriptos: `PantallasEnTiempoReal` (Socket.io) y `AlertaStockBajo` (notificación al depósito, regla de negocio f). |
+| **Decorator** | `CostoServicio` | Presupuesto y cierre del servicio técnico | El costo se arma como `ManoDeObra` envuelta por `ConRepuestos` y, si el equipo está en garantía, por `EnGarantia` (total sin cargo). |
+
+Las pruebas unitarias de los cuatro patrones están en `backend/tests/patrones.test.js` (`npm test`, no necesitan base de datos).
+
 ## Estructura del proyecto
 
 ```
@@ -86,11 +100,13 @@ backend/
 │   ├── controllers/   capa HTTP
 │   ├── routes/        endpoints y permisos por ruta
 │   ├── services/      reglas de negocio y acceso a datos
+│   ├── patrones/      patrones de diseño (singleton/, factory/, observer/, decorator/)
 │   ├── middlewares/   autenticación y permisos
 │   ├── utils/         catálogo de permisos y utilidades
 │   ├── socket.ts      instancia de Socket.io
 │   ├── seed.ts        datos iniciales
 │   └── index.ts
+├── tests/             patrones.test.js (unitarias), qa-api.js y qa-ui.js (integración)
 └── .env.example
 frontend/
 └── src/               pages/, components/, config.ts, permisos.ts, saldo.ts, servicios.ts, socket.ts, types.ts
@@ -148,6 +164,7 @@ cd frontend && npm run dev    # http://localhost:5173
 | `npm run db:reset` | Borra todo, recrea las tablas y recarga los datos de prueba |
 | `npm run db:seed` | Carga los datos de prueba en una base vacía |
 | `npm run db:studio` | Abre la interfaz visual de Prisma |
+| `npm test` | Compila y corre las pruebas unitarias de los patrones de diseño |
 
 ## API
 
@@ -200,7 +217,7 @@ Base URL: `https://shservicios.up.railway.app/api` (desarrollo: `http://localhos
 }
 ```
 
-Precio y total se calculan en el servidor. La venta se rechaza completa si algún producto está inactivo o sin stock suficiente. `clienteId` es opcional, salvo con `"medioPago": "Cuenta Corriente"`. Si el cliente tiene saldo a favor y `usarSaldo` no es `false`, se descuenta y se devuelve en `saldoAplicado`.
+Precio y total se calculan en el servidor. `medioPago` tiene que ser `Efectivo`, `Débito`, `Crédito`, `Transferencia` o `Cuenta Corriente`. La venta se rechaza completa si algún producto está inactivo o sin stock suficiente. `clienteId` es opcional, salvo con `"medioPago": "Cuenta Corriente"`. Si el cliente tiene saldo a favor y `usarSaldo` no es `false`, se descuenta y se devuelve en `saldoAplicado`.
 
 ### Clientes – `/api/clients`
 
@@ -270,7 +287,7 @@ Quien no tiene `servicios.gestionar` (el técnico) solo ve y modifica los servic
 
 | Evento | Se emite cuando | Efecto |
 |---|---|---|
-| `stock-actualizado` | Cambia el stock o un producto (venta, ABM, retiro de repuestos) | Punto de Venta, catálogo y contador de reposición se actualizan en todas las terminales |
+| `stock-actualizado` | Cambia el stock o un producto (venta, anulación, ABM, importación, retiro o devolución de repuestos) | Punto de Venta, catálogo y contador de reposición se actualizan en todas las terminales |
 | `servicios-actualizados` | Cambia cualquier servicio técnico | Administración, taller y depósito ven el estado al instante |
 | `notificaciones-actualizadas` | Hay una notificación nueva | Se actualiza la campana |
 | `permisos-actualizados` | Cambian los permisos de un rol | El menú del usuario se actualiza sin volver a iniciar sesión |

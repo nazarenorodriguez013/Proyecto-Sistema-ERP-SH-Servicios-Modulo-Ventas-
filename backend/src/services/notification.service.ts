@@ -1,8 +1,8 @@
-import { PrismaClient, AreaNotificacion, Prisma } from '@prisma/client';
+import { AreaNotificacion, Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { getIO } from '../socket';
 import { permisosDeRol } from '../utils/permisos';
 
-const prisma = new PrismaClient();
 
 // Crea el aviso y le dice a todas las pantallas abiertas que refresquen la campanita
 export const crear = async (data: { area: AreaNotificacion; usuarioId?: number | null; titulo: string; mensaje: string; servicioId?: number }) => {

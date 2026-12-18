@@ -1,10 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient, Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { SLUG_ADMIN } from '../utils/permisos';
 import { validarContrasena } from './user.service';
 
-const prisma = new PrismaClient();
 
 // Técnico = usuario cuyo rol tiene explícitamente el permiso "servicios.tecnico" (el rol Técnico de sistema
 // o cualquier rol personalizado que lo incluya). El Administrador tiene todos los permisos pero no cuenta como técnico.

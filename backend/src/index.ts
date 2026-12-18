@@ -22,6 +22,8 @@ import roleRoutes from './routes/role.routes';
 import auditRoutes from './routes/audit.routes';
 import dataRoutes from './routes/data.routes';
 import { setIO } from './socket';
+import { stock } from './patrones/observer/StockObservable';
+import { PantallasEnTiempoReal, AlertaStockBajo } from './patrones/observer/observadores';
 import { seed } from './seed';
 import { purgarAuditoriaVieja } from './utils/auditoria';
 
@@ -73,6 +75,9 @@ if (process.env.NODE_ENV === 'production') {
 
 // Guarda la instancia para que los services puedan emitir eventos (ej. stock-actualizado) sin importar Express
 setIO(io);
+// Patrón Observer: quiénes se enteran de cada cambio de stock
+stock.suscribir(new PantallasEnTiempoReal());
+stock.suscribir(new AlertaStockBajo());
 
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id);

@@ -1,9 +1,9 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 import { httpError } from '../utils/http';
 import { getIO } from '../socket';
 import { MODULOS_PERMISOS, SLUG_ADMIN, TODOS_LOS_PERMISOS, normalizarPermisos } from '../utils/permisos';
 
-const prisma = new PrismaClient();
 
 type Actor = { id: number; rolSlug: string };
 

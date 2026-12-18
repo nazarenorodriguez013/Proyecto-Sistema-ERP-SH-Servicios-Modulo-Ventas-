@@ -145,7 +145,9 @@ export default function Dashboard({ user, onLogout, onUserUpdate }: { user: User
 
   // Al tocar una notificación se va a la pantalla donde hay que actuar
   const irA = (n: Notificacion) => {
-    if (n.area === 'INVENTARIO') ir('/retiros')
+    // Los avisos de stock bajo llevan al catálogo correspondiente; el resto del depósito, a los retiros
+    if (n.titulo.startsWith('Stock bajo')) ir(n.titulo.endsWith('Maquinaria') ? '/maquinaria' : '/repuestos')
+    else if (n.area === 'INVENTARIO') ir('/retiros')
     else ir('/servicios', { servicioId: n.servicioId })
   }
 

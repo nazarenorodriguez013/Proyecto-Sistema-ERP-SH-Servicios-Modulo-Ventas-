@@ -1,6 +1,6 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../patrones/singleton/BaseDeDatos';
 
-const prisma = new PrismaClient();
 
 const POR_PAGINA = 50;
 
