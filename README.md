@@ -23,7 +23,7 @@ Reemplazar los procesos manuales por una plataforma Full-Stack que elimine la de
 | **Servicio Técnico** | Alta del servicio (cliente, equipo, falla, tareas, mano de obra estimada, garantía y fecha estimada), presupuesto imprimible, asignación de técnico, carga de repuestos, diagnóstico y trabajo realizado, y cierre con comprobante, cobro y próximo mantenimiento. Historial de servicios finalizados. |
 | **Retiro de repuestos** | Los repuestos de un servicio forman un pedido al depósito: `PENDIENTE` → `LISTO` (avisa a Servicios Técnicos) → `RETIRADO` (recién ahí se descuenta el stock). Un servicio no se puede finalizar con repuestos sin retirar. |
 | **Técnicos** | Alta, edición y baja de técnicos. |
-| **Importar / Exportar** | Importación de maquinaria y repuestos desde CSV con vista previa y errores por fila. Exportación de maquinaria, repuestos, lista de precios, clientes, ventas, servicios y auditoría. |
+| **Importar / Exportar** | Importación de maquinaria y repuestos desde CSV o Excel con vista previa y errores por fila. Exportación de maquinaria, repuestos, lista de precios, clientes, ventas, servicios y auditoría en Excel, CSV o PDF. |
 | **Configuración** | Datos fiscales de la empresa que salen en los comprobantes (razón social, CUIT, condición frente al IVA, ingresos brutos, inicio de actividades, punto de venta). |
 | **Usuarios y roles** | Alta, edición, desactivación y baja de usuarios. Roles con permisos configurables por módulo. |
 | **Auditoría** | Registro de cada acción: quién, cuándo, desde qué IP, en qué sección y qué cambió (valor anterior y nuevo). Incluye los pagos eliminados. |
@@ -255,7 +255,7 @@ Quien no tiene `servicios.gestionar` (el técnico) solo ve y modifica los servic
 | Método | Ruta | Permiso | Descripción |
 |---|---|---|---|
 | GET | `/` | `tecnicos.ver` | Lista los técnicos con su cantidad de servicios |
-| POST | `/` | `tecnicos.gestionar` | Crea un técnico: `{ "nombre", "correo", "contrasena" }` (mín. 6 caracteres) |
+| POST | `/` | `tecnicos.gestionar` | Crea un técnico: `{ "nombre", "correo", "contrasena" }` (contraseña de al menos 8 caracteres, con una mayúscula y un número) |
 | PUT | `/:id` | `tecnicos.gestionar` | Edita; con `contrasena` vacía se mantiene la actual |
 | DELETE | `/:id` | `tecnicos.gestionar` | Elimina (falla si tiene servicios asignados) |
 
